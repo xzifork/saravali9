@@ -34,6 +34,7 @@
 #include "GenericDasa.h"
 
 #include "astrobase.h"
+#include "astroconfig.h"
 #include "ContextProperties.h"
 #include "DasaTool.h"
 #include "DateFormatter.h"
@@ -41,6 +42,8 @@
 #include "Horoscope.h"
 #include "logger.h"
 #include "mathbase.h"
+
+extern Astroconfig *astroconfig;
 
 #define DEBUG_GENERICDASA
 
@@ -91,6 +94,9 @@ std::list<Dasa_ptr> GenericNakshatraDasaExpert::getFirstLevel( ContextProps_ptr 
 	double antar_len = 0.0;
 	int count = 0;
 
+	// each Mahadasa lasts at least one year, so there cannot be more of them than years
+	const int max_count = std::max( maxMahadasaCount, astroconfig->dasa.startOfLastMahadasa + getParamayus());
+
 	while( true )
 	{
 		antar_len = ( dasa_len * getDasaDuration( lord )) / getParamayus();
@@ -106,8 +112,7 @@ std::list<Dasa_ptr> GenericNakshatraDasaExpert::getFirstLevel( ContextProps_ptr 
 		lord = ( lord + 1 ) % getNbLords();
 		start_jd = end_jd;
 
-		// avoid endless loop if something goes wrong
-		assert( ++count < 100 );
+		count++;
 
 		// break condition
 		if ( maxMahadasaCount > 0 )
@@ -117,6 +122,13 @@ std::list<Dasa_ptr> GenericNakshatraDasaExpert::getFirstLevel( ContextProps_ptr 
 		else
 		{
 			if (  start_jd > getMaxEndJD( h )) break;
+		}
+
+		// avoid endless loop if something goes wrong
+		if ( count >= max_count )
+		{
+			errorlog << "GenericNakshatraDasaExpert::getFirstLevel: loop level " << count << " too high";
+			break;
 		}
 	}
 	root->end_jd = end_jd;

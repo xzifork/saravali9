@@ -142,6 +142,41 @@ TEST( DasaTest, YoginiDasaTest )
 }
 
 /**
+* The configuration dialog allows up to 500 years for the start of the last Mahadasa.
+*/
+TEST( DasaTest, StartOfLastMahadasaTest )
+{
+	EXPECT_EQ( astroconfig->dasa.startOfLastMahadasa, 100 );
+
+	ContextProps_ptr props( new ContextProperties );
+	Horoscope_ptr h( new Horoscope());
+	props->setRadixHoroscope( h );
+
+	h->openFile( CHUGH1_MTXFILE );
+	h->update();
+
+	astroconfig->dasa.startOfLastMahadasa = 500;
+
+	for( const DasaId &dasaId : Enum<DasaId>())
+	{
+		if ( dasaId == DasaId::None ) continue;
+
+		DasaExpert_ptr expert( DasaExpertFactory().getDasaExpert( dasaId ));
+		Dasa_ptr rootdasa = expert->createBlankRoot( expert );
+		const auto dasas = expert->getFirstLevel( props, rootdasa );
+
+		// last Mahadasa contains the end of the time span
+		const double maxjd = DasaExpert::getMaxEndJD( h );
+		EXPECT_LE( dasas.back()->getStartJD(), maxjd );
+		EXPECT_GT( dasas.back()->getEndJD(), maxjd );
+		EXPECT_EQ( rootdasa->getEndJD(), dasas.back()->getEndJD());
+	}
+
+	// reset
+	astroconfig->dasa.startOfLastMahadasa = 100;
+}
+
+/**
 * See Sumeet Chugh: Yogini and Kalachakra Dasa. Standard nativity p. 57 ff
 */
 TEST( DasaTest, KalachakraDasaTest1 )
@@ -200,6 +235,38 @@ TEST( DasaTest, KalachakraDasaTest1 )
 	astroconfig->dasa.startOfLastMahadasa = 100;
 }
 
+
+/**
+* Progressive mode returns from the last Nakshatra to the first one: Revati, Aswini, Bharani.
+*/
+TEST( DasaTest, KalachakraDasaProgressiveTest )
+{
+	EXPECT_EQ( astroconfig->dasa.startOfLastMahadasa, 100 );
+	EXPECT_EQ( astroconfig->dasa.kalachakraMode, KalachakraMode::Progressive );
+
+	ContextProps_ptr props( new ContextProperties );
+	Horoscope_ptr h( new Horoscope());
+	props->setRadixHoroscope( h );
+
+	h->openFile( CHUGH1_MTXFILE );
+	h->setDate( h->getJD() + 3.2 );
+	h->update();
+
+	const double moonlen = h->getVedicLongitude( PlanetId::Moon );
+	EXPECT_EQ( ::getNakshatra27( moonlen ), Nakshatra27::Revati );
+	EXPECT_EQ( (int)( moonlen / PADA_LEN ) % 4, 3 );
+
+	astroconfig->dasa.startOfLastMahadasa = 500;
+
+	DasaExpert_ptr expert( DasaExpertFactory().getDasaExpert( DasaId::Kalachakra ));
+	Dasa_ptr rootItem = expert->createBlankRoot( expert );
+	const auto dasas = expert->getFirstLevel( props, rootItem );
+	const KalachakraDasa *last = dynamic_cast<KalachakraDasa*>( dasas.back().get() );
+	EXPECT_EQ( last->getSubgroup(), KalachakraSubgroup::Bharani );
+
+	// reset
+	astroconfig->dasa.startOfLastMahadasa = 100;
+}
 
 /**
 * See Sumeet Chugh: Yogini and Kalachakra Dasa. Nativity ch 7, first example (p.99)

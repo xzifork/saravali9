@@ -127,7 +127,8 @@ public:
 		while ( elapsed - K_RASIYEARS[(int)K_KALA[(int)subgroup][pada][column]] > 0 )
 		{
 			elapsed -= K_RASIYEARS[(int)K_KALA[(int)subgroup][pada][column]];
-			assert( column++ < 8 );
+			column++;
+			assert( column <= 8 );
 		}
 		double start_jd = h->getJD() - elapsed  * getYearLength();
 		kroot->start_jd = start_jd;
@@ -174,7 +175,7 @@ public:
 					{
 						pada  = 0;
 						nakshatra++;
-						if ( nakshatra > 27 ) nakshatra = 0;
+						if ( nakshatra > 26 ) nakshatra = 0;
 
 						// On change of savya/apsava -> don't add one nakshatra, but go back to first nakshatra of same cycle
 						if (( savya && (int)K_NAKSHATRA_GROUP[nakshatra] > 1 )
